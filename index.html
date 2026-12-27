@@ -1,47 +1,91 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VAANI AI - Podcast Partner</title>
+<title>VAANI AI</title>
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;
- background:#071426;
- color:white;
- font-family:Arial,sans-serif;
- text-align:center;
+ margin:0;min-height:100vh;
+ font-family:Arial,sans-serif;color:white;
+ background:radial-gradient(circle at top,#173c70,#050b19 70%);
+ display:flex;justify-content:center;align-items:center;
+ padding:20px
 }
-header{padding:25px;color:#54c9ff;font-size:30px;font-weight:bold}
-.host{
- margin:30px auto;
- width:230px;height:230px;
- border-radius:50%;
- background:linear-gradient(135deg,#153d70,#12a6c8);
- display:flex;align-items:center;justify-content:center;
- font-size:90px;
- border:4px solid #55caff;
- box-shadow:0 0 35px #168acb;
+.container{
+ width:100%;max-width:430px;text-align:center;
+ padding:28px 20px;border:1px solid #3976a8;
+ border-radius:25px;background:#0b1830dd;
+ box-shadow:0 0 35px #087cff35
 }
-h2{color:#72d8ff}
-p{color:#c9d9e9}
+.logo{
+ width:125px;height:125px;margin:10px auto 22px;
+ border-radius:50%;display:flex;align-items:center;
+ justify-content:center;font-size:65px;
+ background:linear-gradient(145deg,#168bff,#182c83);
+ box-shadow:0 0 35px #168bff88
+}
+h1{font-size:34px;letter-spacing:4px;margin:10px}
+p{color:#b8cbe6;line-height:1.6}
+.status{color:#55d6ff;margin:20px}
 button{
- padding:14px 22px;margin:8px;
- border:0;border-radius:25px;
- background:#159bd2;color:white;
- font-size:16px;
+ width:100%;padding:15px;margin:8px 0;
+ border:0;border-radius:13px;font-size:17px;
+ font-weight:bold;cursor:pointer
 }
+.start{background:#168bff;color:white}
+.stop{background:#263954;color:white}
+#reply{margin-top:20px;color:#a9d9ff;min-height:45px}
 </style>
 </head>
 <body>
-<header>VAANI AI</header>
-<div class="host">🎙️</div>
-<h2>आपकी डिजिटल पॉडकास्ट साथी</h2>
-<p>सुनिए • समझिए • बातचीत कीजिए</p>
-<button>🎤 बातचीत शुरू करें</button>
-<button>⏹ बातचीत बंद करें</button>
-<p>VAANI AI • Hindi Live Podcast</p>
+<div class="container">
+ <div class="logo">🎙️</div>
+ <h1>VAANI AI</h1>
+ <p>आपकी डिजिटल पॉडकास्ट साथी</p>
+ <p>सुनिए • समझिए • बातचीत कीजिए</p>
+ <div class="status" id="status">● VAANI तैयार है</div>
+ <button class="start" onclick="startVaani()">🎤 बातचीत शुरू करें</button>
+ <button class="stop" onclick="stopVaani()">बातचीत बंद करें</button>
+ <div id="reply">नमस्ते! मैं वाणी हूँ। जल्द ही हम बातचीत करेंगे।</div>
+</div>
+<script>
+let recognition;
+function startVaani(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  document.getElementById("reply").innerText="इस ब्राउज़र में आवाज पहचान उपलब्ध नहीं है। Chrome में खोलकर देखें।";
+  return;
+ }
+ recognition=new SpeechRecognition();
+ recognition.lang="hi-IN";
+ recognition.continuous=false;
+ recognition.interimResults=false;
+ recognition.onstart=()=>{
+  document.getElementById("status").innerText="● वाणी सुन रही है...";
+ };
+ recognition.onresult=(event)=>{
+  const words=event.results[0][0].transcript;
+  document.getElementById("reply").innerText="आपने कहा: "+words;
+  document.getElementById("status").innerText="● आपकी बात सुन ली";
+ };
+ recognition.onerror=()=>{
+  document.getElementById("status").innerText="● माइक्रोफोन की अनुमति जाँचें";
+ };
+ recognition.onend=()=>{
+  if(document.getElementById("status").innerText.includes("सुन रही")){
+   document.getElementById("status").innerText="● VAANI तैयार है";
+  }
+ };
+ recognition.start();
+}
+function stopVaani(){
+ if(recognition) recognition.stop();
+ document.getElementById("status").innerText="● बातचीत बंद है";
+ document.getElementById("reply").innerText="फिर मिलेंगे!";
+}
+</script>
 </body>
 </html>
+
