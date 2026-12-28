@@ -80,17 +80,38 @@ button{
 
 // VAANI BACKEND URL
 const BACKEND_URL =
-"https://script.google.com/macros/s/AKfycbwpdSCs3yoZ3zL9skbvPx__obmxRPulD5xIJn9uMjKZRARnZnChQlIBMP4EI-lNNq_agg/exec";
+"https://script.google.com/macros/s/AKfycbwpdSCs3yoZ3ZL9skbvPx__obmxRPulD5xIJn9uMjKZRARnZnChQlIBMP4EI-lNNq_agg/exec";
 
 let recognition;
 let active = false;
 let requestScript = null;
+
+// Voice list
+let availableVoices = [];
 
 const statusBox = document.getElementById("status");
 const replyBox = document.getElementById("reply");
 
 function setStatus(text){
  statusBox.innerText = "● " + text;
+}
+
+// Browser voices लोड करना
+function loadVaaniVoices(){
+
+ if(!("speechSynthesis" in window)) return;
+
+ availableVoices = speechSynthesis.getVoices();
+}
+
+if("speechSynthesis" in window){
+
+ loadVaaniVoices();
+
+ speechSynthesis.onvoiceschanged = function(){
+  loadVaaniVoices();
+ };
+
 }
 
 // Gemini से जवाब प्राप्त करना
@@ -146,7 +167,23 @@ function askVaani(message){
  document.body.appendChild(requestScript);
 }
 
-// महिला हिंदी आवाज में जवाब
+// Female Hindi Voice चुनना
+function getFemaleHindiVoice(){
+
+ loadVaaniVoices();
+
+ const hindiVoices = availableVoices.filter(v =>
+  v.lang.toLowerCase().startsWith("hi")
+ );
+
+ const femaleVoice = hindiVoices.find(v =>
+  /female|woman|heera|swara|lekha/i.test(v.name)
+ );
+
+ return femaleVoice || hindiVoices[0] || null;
+}
+
+// VAANI की आवाज
 function speakVaani(text){
 
  if(!("speechSynthesis" in window)){
@@ -157,19 +194,16 @@ function speakVaani(text){
  speechSynthesis.cancel();
 
  const speech = new SpeechSynthesisUtterance(text);
+
  speech.lang = "hi-IN";
  speech.rate = 0.95;
- speech.pitch = 1.12;
+ speech.pitch = 1.15;
  speech.volume = 1;
 
- const voices = speechSynthesis.getVoices();
+ const selectedVoice = getFemaleHindiVoice();
 
- const hindiVoice = voices.find(v =>
-  v.lang.toLowerCase().startsWith("hi")
- );
-
- if(hindiVoice){
-  speech.voice = hindiVoice;
+ if(selectedVoice){
+  speech.voice = selectedVoice;
  }
 
  speech.onend = function(){
@@ -278,3 +312,4 @@ function stopVaani(){
 
 </body>
 </html>
+
