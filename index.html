@@ -9,45 +9,84 @@
 *{box-sizing:border-box}
 
 body{
- margin:0;min-height:100vh;
- font-family:Arial,sans-serif;color:white;
+ margin:0;
+ min-height:100vh;
+ font-family:Arial,sans-serif;
+ color:white;
  background:radial-gradient(circle at top,#173c70,#050b19 70%);
- display:flex;justify-content:center;align-items:center;
+ display:flex;
+ justify-content:center;
+ align-items:center;
  padding:20px
 }
 
 .container{
- width:100%;max-width:430px;text-align:center;
- padding:28px 20px;border:1px solid #3976a8;
- border-radius:25px;background:#0b1830dd;
+ width:100%;
+ max-width:430px;
+ text-align:center;
+ padding:28px 20px;
+ border:1px solid #3976a8;
+ border-radius:25px;
+ background:#0b1830dd;
  box-shadow:0 0 35px #087cff35
 }
 
 .logo{
- width:125px;height:125px;margin:10px auto 22px;
- border-radius:50%;display:flex;align-items:center;
- justify-content:center;font-size:65px;
+ width:125px;
+ height:125px;
+ margin:10px auto 22px;
+ border-radius:50%;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ font-size:65px;
  background:linear-gradient(145deg,#168bff,#182c83);
  box-shadow:0 0 35px #168bff88
 }
 
-h1{font-size:34px;letter-spacing:4px;margin:10px}
-p{color:#b8cbe6;line-height:1.6}
-
-.status{color:#55d6ff;margin:20px}
-
-button{
- width:100%;padding:15px;margin:8px 0;
- border:0;border-radius:13px;font-size:17px;
- font-weight:bold;cursor:pointer
+h1{
+ font-size:34px;
+ letter-spacing:4px;
+ margin:10px
 }
 
-.start{background:#168bff;color:white}
-.stop{background:#263954;color:white}
+p{
+ color:#b8cbe6;
+ line-height:1.6
+}
+
+.status{
+ color:#55d6ff;
+ margin:20px
+}
+
+button{
+ width:100%;
+ padding:15px;
+ margin:8px 0;
+ border:0;
+ border-radius:13px;
+ font-size:17px;
+ font-weight:bold;
+ cursor:pointer
+}
+
+.start{
+ background:#168bff;
+ color:white
+}
+
+.stop{
+ background:#263954;
+ color:white
+}
 
 #reply{
- margin-top:20px;color:#a9d9ff;
- min-height:45px;line-height:1.6
+ margin-top:20px;
+ color:#a9d9ff;
+ min-height:45px;
+ line-height:1.6;
+ overflow-wrap:anywhere
 }
 </style>
 </head>
@@ -55,13 +94,16 @@ button{
 <body>
 
 <div class="container">
+
  <div class="logo">🎙️</div>
 
  <h1>VAANI AI</h1>
  <p>आपकी डिजिटल पॉडकास्ट साथी</p>
  <p>सुनिए • समझिए • बातचीत कीजिए</p>
 
- <div class="status" id="status">● VAANI तैयार है</div>
+ <div class="status" id="status">
+ ● VAANI तैयार है
+ </div>
 
  <button class="start" onclick="startVaani()">
  🎤 बातचीत शुरू करें
@@ -74,6 +116,7 @@ button{
  <div id="reply">
  नमस्ते! मैं वाणी हूँ। आप मुझसे बात कर सकते हैं।
  </div>
+
 </div>
 
 <script>
@@ -82,12 +125,11 @@ button{
 const BACKEND_URL =
 "https://script.google.com/macros/s/AKfycbwpdSCs3yoZ3ZL9skbvPx__obmxRPulD5xIJn9uMjKZRARnZnChQlIBMP4EI-lNNq_agg/exec";
 
-let recognition;
+let recognition = null;
 let active = false;
 let requestScript = null;
-
-// Voice list
-let availableVoices = [];
+let currentAudio = null;
+let audioObjectURL = null;
 
 const statusBox = document.getElementById("status");
 const replyBox = document.getElementById("reply");
@@ -96,22 +138,19 @@ function setStatus(text){
  statusBox.innerText = "● " + text;
 }
 
-// Browser voices लोड करना
-function loadVaaniVoices(){
+// पुराना ऑडियो बंद करना
+function stopAudio(){
 
- if(!("speechSynthesis" in window)) return;
+ if(currentAudio){
+  currentAudio.pause();
+  currentAudio.src = "";
+  currentAudio = null;
+ }
 
- availableVoices = speechSynthesis.getVoices();
-}
-
-if("speechSynthesis" in window){
-
- loadVaaniVoices();
-
- speechSynthesis.onvoiceschanged = function(){
-  loadVaaniVoices();
- };
-
+ if(audioObjectURL){
+  URL.revokeObjectURL(audioObjectURL);
+  audioObjectURL = null;
+ }
 }
 
 // Gemini से जवाब प्राप्त करना
@@ -120,8 +159,11 @@ function askVaani(message){
  setStatus("VAANI सोच रही है...");
  replyBox.innerText = "आपकी बात समझ रही हूँ...";
 
+ stopAudio();
+
  if(requestScript){
   requestScript.remove();
+  requestScript = null;
  }
 
  const callbackName = "vaaniReply";
@@ -139,23 +181,36 @@ function askVaani(message){
    return;
   }
 
-  const answer = data.reply;
+  const answer = data.reply || "जवाब नहीं मिला।";
 
   replyBox.innerText = answer;
-  setStatus("VAANI जवाब दे रही है");
 
-  speakVaani(answer);
+  if(data.audioBase64){
+   setStatus("VAANI बोल रही है...");
+   speakVaani(data);
+  }
+  else{
+   setStatus("जवाब मिल गया, आवाज़ उपलब्ध नहीं है");
+   if(data.audioError){
+    replyBox.innerText +=
+     "\n\nआवाज़ की समस्या: " + data.audioError;
+   }
+  }
  };
 
  requestScript = document.createElement("script");
 
  requestScript.onerror = function(){
+
   replyBox.innerText =
   "Backend से संपर्क नहीं हो पाया। इंटरनेट और Deployment जाँचें।";
 
   setStatus("कनेक्शन में समस्या");
-  requestScript.remove();
-  requestScript = null;
+
+  if(requestScript){
+   requestScript.remove();
+   requestScript = null;
+  }
  };
 
  requestScript.src =
@@ -167,67 +222,64 @@ function askVaani(message){
  document.body.appendChild(requestScript);
 }
 
-// Female Hindi Voice चुनना
-function getFemaleHindiVoice(){
+// Backend से मिली महिला आवाज़ चलाना
+function speakVaani(data){
 
- loadVaaniVoices();
+ stopAudio();
 
- const hindiVoices = availableVoices.filter(v =>
-  v.lang.toLowerCase().startsWith("hi")
- );
+ try{
 
- const femaleVoice = hindiVoices.find(v =>
-  /female|woman|heera|swara|lekha/i.test(v.name)
- );
+  const binary = atob(data.audioBase64);
+  const bytes = new Uint8Array(binary.length);
 
- return femaleVoice || hindiVoices[0] || null;
-}
-
-// VAANI की आवाज
-function speakVaani(text){
-
- if(!("speechSynthesis" in window)){
-  setStatus("जवाब स्क्रीन पर उपलब्ध है");
-  return;
- }
-
- speechSynthesis.cancel();
-
- const speech = new SpeechSynthesisUtterance(text);
-
- speech.lang = "hi-IN";
- speech.rate = 0.95;
- speech.pitch = 1.15;
- speech.volume = 1;
-
- const selectedVoice = getFemaleHindiVoice();
-
- if(selectedVoice){
-  speech.voice = selectedVoice;
- }
-
- speech.onend = function(){
-  if(active){
-   setStatus("VAANI तैयार है");
+  for(let i = 0; i < binary.length; i++){
+   bytes[i] = binary.charCodeAt(i);
   }
- };
 
- speech.onerror = function(){
-  setStatus("आवाज में समस्या");
- };
+  const mimeType = data.audioMimeType || "audio/wav";
 
- speechSynthesis.speak(speech);
+  const audioBlob = new Blob(
+   [bytes],
+   {type:mimeType}
+  );
+
+  audioObjectURL = URL.createObjectURL(audioBlob);
+
+  currentAudio = new Audio(audioObjectURL);
+
+  currentAudio.onended = function(){
+   stopAudio();
+
+   if(active){
+    setStatus("VAANI तैयार है");
+   }
+  };
+
+  currentAudio.onerror = function(){
+   stopAudio();
+   setStatus("ऑडियो चलाने में समस्या");
+  };
+
+  currentAudio.play().catch(function(error){
+   setStatus("आवाज़ चलाने में समस्या");
+  });
+
+ }
+ catch(error){
+  stopAudio();
+  setStatus("ऑडियो तैयार नहीं हो पाया");
+ }
 }
 
 // माइक्रोफोन से हिंदी सुनना
 function startVaani(){
 
+ stopAudio();
+
  if(requestScript){
   requestScript.remove();
   requestScript = null;
  }
-
- speechSynthesis.cancel();
 
  const SpeechRecognition =
  window.SpeechRecognition ||
@@ -236,7 +288,6 @@ function startVaani(){
  if(!SpeechRecognition){
   replyBox.innerText =
   "कृपया Google Chrome में वेबसाइट खोलें।";
-
   return;
  }
 
@@ -249,12 +300,13 @@ function startVaani(){
  active = true;
 
  recognition = new SpeechRecognition();
+
  recognition.lang = "hi-IN";
  recognition.continuous = false;
  recognition.interimResults = false;
 
  recognition.onstart = function(){
-  setStatus("वाणी आपकी बात सुन रही है...");
+  setStatus("VAANI आपकी बात सुन रही है...");
  };
 
  recognition.onresult = function(event){
@@ -277,15 +329,27 @@ function startVaani(){
    replyBox.innerText =
    "माइक्रोफोन की अनुमति दें।";
   }
- };
-
- recognition.onend = function(){
-  if(active && statusBox.innerText.includes("सुन रही")){
-   setStatus("VAANI तैयार है");
+  else if(event.error === "no-speech"){
+   replyBox.innerText =
+   "आपकी आवाज़ सुनाई नहीं दी। दोबारा बोलिए।";
   }
  };
 
- recognition.start();
+ recognition.onend = function(){
+
+  if(active &&
+     statusBox.innerText.includes("सुन रही")){
+   setStatus("VAANI तैयार है");
+  }
+
+ };
+
+ try{
+  recognition.start();
+ }
+ catch(error){
+  setStatus("माइक्रोफोन शुरू नहीं हो पाया");
+ }
 }
 
 // बातचीत बंद करना
@@ -294,6 +358,7 @@ function stopVaani(){
  active = false;
 
  if(recognition){
+  recognition.onend = null;
   recognition.stop();
  }
 
@@ -302,7 +367,7 @@ function stopVaani(){
   requestScript = null;
  }
 
- speechSynthesis.cancel();
+ stopAudio();
 
  setStatus("बातचीत बंद है");
  replyBox.innerText = "फिर मिलेंगे!";
