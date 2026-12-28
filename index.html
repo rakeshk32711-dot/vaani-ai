@@ -4,8 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VAANI AI</title>
+
 <style>
 *{box-sizing:border-box}
+
 body{
  margin:0;min-height:100vh;
  font-family:Arial,sans-serif;color:white;
@@ -13,12 +15,14 @@ body{
  display:flex;justify-content:center;align-items:center;
  padding:20px
 }
+
 .container{
  width:100%;max-width:430px;text-align:center;
  padding:28px 20px;border:1px solid #3976a8;
  border-radius:25px;background:#0b1830dd;
  box-shadow:0 0 35px #087cff35
 }
+
 .logo{
  width:125px;height:125px;margin:10px auto 22px;
  border-radius:50%;display:flex;align-items:center;
@@ -26,66 +30,251 @@ body{
  background:linear-gradient(145deg,#168bff,#182c83);
  box-shadow:0 0 35px #168bff88
 }
+
 h1{font-size:34px;letter-spacing:4px;margin:10px}
 p{color:#b8cbe6;line-height:1.6}
+
 .status{color:#55d6ff;margin:20px}
+
 button{
  width:100%;padding:15px;margin:8px 0;
  border:0;border-radius:13px;font-size:17px;
  font-weight:bold;cursor:pointer
 }
+
 .start{background:#168bff;color:white}
 .stop{background:#263954;color:white}
-#reply{margin-top:20px;color:#a9d9ff;min-height:45px}
+
+#reply{
+ margin-top:20px;color:#a9d9ff;
+ min-height:45px;line-height:1.6
+}
 </style>
 </head>
+
 <body>
+
 <div class="container">
  <div class="logo">🎙️</div>
+
  <h1>VAANI AI</h1>
  <p>आपकी डिजिटल पॉडकास्ट साथी</p>
  <p>सुनिए • समझिए • बातचीत कीजिए</p>
+
  <div class="status" id="status">● VAANI तैयार है</div>
- <button class="start" onclick="startVaani()">🎤 बातचीत शुरू करें</button>
- <button class="stop" onclick="stopVaani()">बातचीत बंद करें</button>
- <div id="reply">नमस्ते! मैं वाणी हूँ। जल्द ही हम बातचीत करेंगे।</div>
+
+ <button class="start" onclick="startVaani()">
+ 🎤 बातचीत शुरू करें
+ </button>
+
+ <button class="stop" onclick="stopVaani()">
+ बातचीत बंद करें
+ </button>
+
+ <div id="reply">
+ नमस्ते! मैं वाणी हूँ। आप मुझसे बात कर सकते हैं।
+ </div>
 </div>
+
 <script>
+
+// VAANI BACKEND URL
+const BACKEND_URL =
+"https://script.google.com/macros/s/AKfycbwpdSCs3yoZ3zL9skbvPx__obmxRPulD5xIJn9uMjKZRARnZnChQlIBMP4EI-lNNq_agg/exec";
+
 let recognition;
-function startVaani(){
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SpeechRecognition){
-  document.getElementById("reply").innerText="इस ब्राउज़र में आवाज पहचान उपलब्ध नहीं है। Chrome में खोलकर देखें।";
+let active = false;
+let requestScript = null;
+
+const statusBox = document.getElementById("status");
+const replyBox = document.getElementById("reply");
+
+function setStatus(text){
+ statusBox.innerText = "● " + text;
+}
+
+// Gemini से जवाब प्राप्त करना
+function askVaani(message){
+
+ setStatus("VAANI सोच रही है...");
+ replyBox.innerText = "आपकी बात समझ रही हूँ...";
+
+ if(requestScript){
+  requestScript.remove();
+ }
+
+ const callbackName = "vaaniReply";
+
+ window[callbackName] = function(data){
+
+  if(requestScript){
+   requestScript.remove();
+   requestScript = null;
+  }
+
+  if(data.error){
+   replyBox.innerText = "माफ कीजिए: " + data.error;
+   setStatus("जवाब नहीं मिल पाया");
+   return;
+  }
+
+  const answer = data.reply;
+
+  replyBox.innerText = answer;
+  setStatus("VAANI जवाब दे रही है");
+
+  speakVaani(answer);
+ };
+
+ requestScript = document.createElement("script");
+
+ requestScript.onerror = function(){
+  replyBox.innerText =
+  "Backend से संपर्क नहीं हो पाया। इंटरनेट और Deployment जाँचें।";
+
+  setStatus("कनेक्शन में समस्या");
+  requestScript.remove();
+  requestScript = null;
+ };
+
+ requestScript.src =
+ BACKEND_URL +
+ "?callback=" + callbackName +
+ "&message=" + encodeURIComponent(message) +
+ "&t=" + Date.now();
+
+ document.body.appendChild(requestScript);
+}
+
+// महिला हिंदी आवाज में जवाब
+function speakVaani(text){
+
+ if(!("speechSynthesis" in window)){
+  setStatus("जवाब स्क्रीन पर उपलब्ध है");
   return;
  }
- recognition=new SpeechRecognition();
- recognition.lang="hi-IN";
- recognition.continuous=false;
- recognition.interimResults=false;
- recognition.onstart=()=>{
-  document.getElementById("status").innerText="● वाणी सुन रही है...";
- };
- recognition.onresult=(event)=>{
-  const words=event.results[0][0].transcript;
-  document.getElementById("reply").innerText="आपने कहा: "+words;
-  document.getElementById("status").innerText="● आपकी बात सुन ली";
- };
- recognition.onerror=()=>{
-  document.getElementById("status").innerText="● माइक्रोफोन की अनुमति जाँचें";
- };
- recognition.onend=()=>{
-  if(document.getElementById("status").innerText.includes("सुन रही")){
-   document.getElementById("status").innerText="● VAANI तैयार है";
+
+ speechSynthesis.cancel();
+
+ const speech = new SpeechSynthesisUtterance(text);
+ speech.lang = "hi-IN";
+ speech.rate = 0.95;
+ speech.pitch = 1.12;
+ speech.volume = 1;
+
+ const voices = speechSynthesis.getVoices();
+
+ const hindiVoice = voices.find(v =>
+  v.lang.toLowerCase().startsWith("hi")
+ );
+
+ if(hindiVoice){
+  speech.voice = hindiVoice;
+ }
+
+ speech.onend = function(){
+  if(active){
+   setStatus("VAANI तैयार है");
   }
  };
+
+ speech.onerror = function(){
+  setStatus("आवाज में समस्या");
+ };
+
+ speechSynthesis.speak(speech);
+}
+
+// माइक्रोफोन से हिंदी सुनना
+function startVaani(){
+
+ if(requestScript){
+  requestScript.remove();
+  requestScript = null;
+ }
+
+ speechSynthesis.cancel();
+
+ const SpeechRecognition =
+ window.SpeechRecognition ||
+ window.webkitSpeechRecognition;
+
+ if(!SpeechRecognition){
+  replyBox.innerText =
+  "कृपया Google Chrome में वेबसाइट खोलें।";
+
+  return;
+ }
+
+ if(recognition){
+  recognition.onend = null;
+  recognition.onerror = null;
+  recognition.stop();
+ }
+
+ active = true;
+
+ recognition = new SpeechRecognition();
+ recognition.lang = "hi-IN";
+ recognition.continuous = false;
+ recognition.interimResults = false;
+
+ recognition.onstart = function(){
+  setStatus("वाणी आपकी बात सुन रही है...");
+ };
+
+ recognition.onresult = function(event){
+
+  const words =
+  event.results[0][0].transcript;
+
+  replyBox.innerText = "आपने कहा: " + words;
+
+  recognition.stop();
+
+  askVaani(words);
+ };
+
+ recognition.onerror = function(event){
+
+  setStatus("माइक्रोफोन की अनुमति जाँचें");
+
+  if(event.error === "not-allowed"){
+   replyBox.innerText =
+   "माइक्रोफोन की अनुमति दें।";
+  }
+ };
+
+ recognition.onend = function(){
+  if(active && statusBox.innerText.includes("सुन रही")){
+   setStatus("VAANI तैयार है");
+  }
+ };
+
  recognition.start();
 }
+
+// बातचीत बंद करना
 function stopVaani(){
- if(recognition) recognition.stop();
- document.getElementById("status").innerText="● बातचीत बंद है";
- document.getElementById("reply").innerText="फिर मिलेंगे!";
+
+ active = false;
+
+ if(recognition){
+  recognition.stop();
+ }
+
+ if(requestScript){
+  requestScript.remove();
+  requestScript = null;
+ }
+
+ speechSynthesis.cancel();
+
+ setStatus("बातचीत बंद है");
+ replyBox.innerText = "फिर मिलेंगे!";
 }
+
 </script>
+
 </body>
 </html>
-
